@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Life Replay | AI Memory Journal</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script src="https://unpkg.com/lucide-react@latest"></script>
+</head>
+<body class="bg-slate-50">
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useMemo, useEffect } = React;
+        const { 
+            Plus, Calendar, BookOpen, MapPin, Briefcase, Heart, 
+            Star, Trash2, ChevronRight, Clock, Layout, Search, 
+            Filter, Image: ImageIcon, Video, X, PlayCircle, 
+            Sparkles, Wand2, Volume2, Loader2, BrainCircuit 
+        } = lucideReact;
+
+        // --- PASTE YOUR API KEY HERE ---
+        const GEMINI_API_KEY = ""; 
+
+        const TEMPLATES = [
+            { id: 'general', name: 'General Memory', icon: <BookOpen />, color: 'bg-blue-500', fields: [{ id: 'title', label: 'What happened?', type: 'text' }, { id: 'description', label: 'Details', type: 'textarea' }] },
+            { id: 'career', name: 'Career Milestone', icon: <Briefcase />, color: 'bg-indigo-600', fields: [{ id: 'title', label: 'Role/Achievement', type: 'text' }, { id: 'impact', label: 'Impact', type: 'textarea' }] },
+            { id: 'travel', name: 'Travel Adventure', icon: <MapPin />, color: 'bg-emerald-500', fields: [{ id: 'title', label: 'Destination', type: 'text' }, { id: 'description', label: 'Experience', type: 'textarea' }] },
+            { id: 'personal', name: 'Personal Growth', icon: <Heart />, color: 'bg-rose-500', fields: [{ id: 'title', label: 'Realization', type: 'text' }, { id: 'after', label: 'How am I different now?', type: 'textarea' }] }
+        ];
+
+        function App() {
+            const [memories, setMemories] = useState([]);
+            const [isAdding, setIsAdding] = useState(false);
+            const [selectedTemplate, setSelectedTemplate] = useState(null);
+            const [formData, setFormData] = useState({});
+            const [mediaUrls, setMediaUrls] = useState({ imageUrl: '', videoUrl: '' });
+            const [formDate, setFormDate] = useState(new Date().toISOString().split('T')[0]);
+            const [isAiLoading, setIsAiLoading] = useState(false);
+
+            // AI Refinement Function
+            const refineWithAi = async () => {
+                if (!GEMINI_API_KEY) return alert("Please add your API Key in the code first!");
+                setIsAiLoading(true);
+                try {
+                    const prompt = `Rewrite this memory to be evocative: ${JSON.stringify(formData)}`;
+                    const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${GEMINI_API_KEY}`, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }] })
+                    });
+                    const data = await res.json();
+                    const text = data.candidates[0].content.parts[0].text;
+                    setFormData(prev => ({ ...prev, description: text }));
+                } catch (e) { console.error(e); }
+                setIsAiLoading(false);
+            };
+
+            const handleSave = () => {
+                const newMem = { id: Date.now(), templateId: selectedTemplate.id, date: formDate, data: formData, ...mediaUrls };
+                setMemories([newMem, ...memories]);
+                setIsAdding(false);
+                setFormData({});
+            };
+
+            return (
+                <div className="max-w-2xl mx-auto p-6">
+                    <header className="flex justify-between items-center mb-8">
+                        <h1 className="text-2xl font-bold flex items-center gap-2">Life Replay <Sparkles className="text-blue-500"/></h1>
+                        <button onClick={() => setIsAdding(true)} className="bg-blue-600 text-white p-2 rounded-full"><Plus/></button>
+                    </header>
+
+                    {isAdding && (
+                        <div className="bg-white p-6 rounded-xl shadow-lg mb-8 border border-slate-200">
+                            <div className="grid grid-cols-4 gap-2 mb-6">
+                                {TEMPLATES.map(t => (
+                                    <button key={t.id} onClick={() => setSelectedTemplate(t)} className={`p-2 rounded-lg border ${selectedTemplate?.id === t.id ? 'border-blue-500 bg-blue-50' : 'border-slate-100'}`}>
+                                        <div className={`mx-auto w-8 h-8 rounded-full flex items-center justify-center text-white ${t.color}`}>{t.icon}</div>
+                                    </button>
+                                ))}
+                            </div>
+                            {selectedTemplate && (
+                                <div className="space-y-4">
+                                    <input type="text" placeholder="Title" className="w-full p-2 border rounded" onChange={e => setFormData({...formData, title: e.target.value})}/>
+                                    <textarea placeholder="Tell the story..." className="w-full p-2 border rounded" onChange={e => setFormData({...formData, description: e.target.value})} value={formData.description || ''}></textarea>
+                                    <input type="text" placeholder="Image URL" className="w-full p-2 border rounded text-xs" onChange={e => setMediaUrls({...mediaUrls, imageUrl: e.target.value})}/>
+                                    <div className="flex gap-2">
+                                        <button onClick={refineWithAi} className="bg-indigo-100 text-indigo-700 px-4 py-2 rounded-lg text-sm flex items-center gap-2">
+                                            {isAiLoading ? <Loader2 className="animate-spin" size={14}/> : <Wand2 size={14}/>} Magic Refine
+                                        </button>
+                                        <button onClick={handleSave} className="bg-blue-600 text-white px-4 py-2 rounded-lg text-sm flex-1">Save Memory</button>
+                                    </div>
+                                </div>
+                            )}
+                        </div>
+                    )}
+
+                    <div className="space-y-6">
+                        {memories.map(m => (
+                            <div key={m.id} className="bg-white p-4 rounded-xl shadow-sm border-l-4 border-blue-500">
+                                <span className="text-xs text-slate-400">{m.date}</span>
+                                <h2 className="font-bold text-lg">{m.data.title}</h2>
+                                {m.imageUrl && <img src={m.imageUrl} className="mt-2 rounded-lg w-full h-40 object-cover" />}
+                                <p className="text-slate-600 mt-2 text-sm italic">{m.data.description}</p>
+                            </div>
+                        ))}
+                    </div>
+                </div>
+            );
+        }
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+</html>
